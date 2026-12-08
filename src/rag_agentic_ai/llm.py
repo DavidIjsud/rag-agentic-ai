@@ -4,6 +4,7 @@ import os
 from dotenv import load_dotenv
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
+from typing import Literal;
 
 def get_model(spec : str | None = None, **kwargs) -> BaseChatModel:
     """Return the model named by spec , or by the LLM_MODEL environment variable."""
