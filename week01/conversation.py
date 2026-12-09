@@ -14,6 +14,8 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from rag_agentic_ai.llm import get_model  # pyright: ignore[reportMissingImports]
 
+from langchain_core.tracers.langchain import wait_for_all_tracers
+
 SYSTEM = "Eres el asistente de una zapatería de La Paz."
 TURNS = [
     "Hola, ¿tienen zapatillas para correr?",
@@ -30,16 +32,29 @@ def ask(model, history: list, text: str) -> tuple[str, int]:
     ask() from section 2.6, with the model and the history passed in, so
     the tests can use a fake model.
     """
-    # TODO: write this function. Section 2.6 shows the pattern.
-    raise NotImplementedError
+    history.append(HumanMessage(text))
+    reply = model.invoke(history)
+    history.append(reply)
+    input_tokens = reply.usage_metadata.get("input_tokens", 0)
+    return reply.content, input_tokens
 
 
 def main() -> None:
-    model = get_model(MODEL)
+    model = get_model(MODEL, timeout=90, max_retries=2) 
     history = [SystemMessage(SYSTEM)]
+    total = 0
     # TODO: ask each turn in TURNS, printing the customer's text, the reply
-    # and the input tokens of each call.
-    # TODO: print the total input tokens across the three calls.
+    for number , text in enumerate(TURNS, start=1):
+        reply, input_tokens = ask(model, history, text)
+        total += input_tokens
+        print(f"Call {number}: {input_tokens} input tokens")
+        print(f"  Customer:  {text}")
+        print(f"  Assistant: {input_tokens}")
+
+    typed = sum(len(text) for text in TURNS) / 4  # the four-characters rule
+    print(f"Total input across the {len(TURNS)} calls: {total} tokens")
+    print(f"Tokens the customer typed: about {typed:.0f}")
+    wait_for_all_tracers() 
 
 
 if __name__ == "__main__":
