@@ -15,6 +15,8 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from rag_agentic_ai.llm import get_model  # pyright: ignore[reportMissingImports]
 
+from langchain_core.tracers.langchain import wait_for_all_tracers
+
 SYSTEM = "Reply only: OK"
 QUESTIONS = {
     "Spanish": "¿Qué zapatillas me recomiendas para caminar todo el día?",
@@ -28,8 +30,9 @@ def chars_per_token(characters: int, tokens: int) -> float:
 
     Raise ValueError if tokens is 0 or less.
     """
-    # TODO: write this function.
-    raise NotImplementedError
+    if tokens <= 0:
+        raise ValueError("tokens must be greater than 0")
+    return round(characters / tokens, 2)
 
 
 def count_input_tokens(model, question: str) -> int:
@@ -40,17 +43,23 @@ def count_input_tokens(model, question: str) -> int:
     """
     # TODO: build the two messages, call the model, and read the input
     # tokens from the reply's usage_metadata.
-    raise NotImplementedError
+    response = model.invoke([SystemMessage(SYSTEM), HumanMessage(question)])
+    return response.usage_metadata.get("input_tokens", 0)
 
 
 def main() -> None:
     model = get_model(MODEL)
-    # TODO: for each language, print the characters, the input tokens and
-    # the characters per token. (The input tokens include the system
-    # message, so the characters per token come out a little low.)
-    # TODO: the system message adds the same tokens to both calls, so also
-    # print the difference in input tokens between the two languages.
+    tokens_by_language = {}
+    for language, question in QUESTIONS.items():
+        characters = len(question)
+        tokens = count_input_tokens(model, question)
+        tokens_by_language[language] = tokens
+        ratio = chars_per_token(characters, tokens)
+        print(f"{language:<8} {characters:>5} {tokens:>6} {ratio:>11.2f}")
 
+    difference = tokens_by_language["Spanish"] - tokens_by_language["English"]
+    print(f"Difference (Spanish minus English): {difference} tokens")
+    wait_for_all_tracers()  # wait for the traces to be sent to LangSmith
 
 if __name__ == "__main__":
     main()
